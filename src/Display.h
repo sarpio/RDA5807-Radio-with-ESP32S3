@@ -16,8 +16,8 @@ struct UiState {
     bool     forceMono;
     bool     seeking;
     bool     hasName;
-    char     name[9];
-    char     text[65];  // RadioText (tytuł utworu), "" = brak
+    char     name[17];  // nazwa stacji (UTF-8)
+    char     text[129]; // RadioText (UTF-8), "" = brak
 };
 
 namespace Display {

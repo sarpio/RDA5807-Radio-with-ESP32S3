@@ -29,20 +29,71 @@ constexpr uint16_t R0A_RDSR       = 1u << 15;
 constexpr uint16_t R0A_STC        = 1u << 14;
 constexpr uint16_t R0A_SF         = 1u << 13;
 
-// Znak RDS (tablica EBU) -> ASCII; litery z ogonkami/akcentami bez znaków diakrytycznych
-char rdsChar(uint8_t c) {
-    static const char hi[] =
-        "aaeeiioouuNCSs!I"   // 0x80
-        "aaeeiioouuncsgii"   // 0x90
-        "aac%GenopEL$<^>v"   // 0xA0
-        "o123+Inuu?/o   S"   // 0xB0
-        "AAEEIIOOUURCSZDL"   // 0xC0
-        "AAEEIIOOUUrcszdl"   // 0xD0
-        "AAAOyYOOTNRCSZTd"   // 0xE0
-        "aaaowyootnrcszt ";  // 0xF0
-    if (c >= 0x20 && c <= 0x7E) return char(c);
-    if (c >= 0x80) return hi[c - 0x80];
+// Znak RDS (tablica EBU G0, IEC 62106 zał. E) -> kod Unicode.
+// Znaki spoza zakresu czcionki (alfa, pi, euro, strzałki) zastąpione ASCII.
+const uint16_t RDS_HI[128] = {
+    // 0x80: á à é è í ì ó ò ú ù Ñ Ç Ş ß ¡ Ĳ
+    0xE1, 0xE0, 0xE9, 0xE8, 0xED, 0xEC, 0xF3, 0xF2, 0xFA, 0xF9, 0xD1, 0xC7, 0x15E, 0xDF, 0xA1, 0x132,
+    // 0x90: â ä ê ë î ï ô ö û ü ñ ç ş ğ ı ĳ
+    0xE2, 0xE4, 0xEA, 0xEB, 0xEE, 0xEF, 0xF4, 0xF6, 0xFB, 0xFC, 0xF1, 0xE7, 0x15F, 0x11F, 0x131, 0x133,
+    // 0xA0: ª α © ‰ Ğ ě ň ő π € £ $ ← ↑ → ↓
+    0xAA, 'a', 0xA9, '%', 0x11E, 0x11B, 0x148, 0x151, 'p', 'E', 0xA3, '$', '<', '^', '>', 'v',
+    // 0xB0: º ¹ ² ³ ± İ ń ű µ ¿ ÷ ° ¼ ½ ¾ §
+    0xBA, 0xB9, 0xB2, 0xB3, 0xB1, 0x130, 0x144, 0x171, 0xB5, 0xBF, 0xF7, 0xB0, 0xBC, 0xBD, 0xBE, 0xA7,
+    // 0xC0: Á À É È Í Ì Ó Ò Ú Ù Ř Č Š Ž Đ Ŀ
+    0xC1, 0xC0, 0xC9, 0xC8, 0xCD, 0xCC, 0xD3, 0xD2, 0xDA, 0xD9, 0x158, 0x10C, 0x160, 0x17D, 0x110, 0x13F,
+    // 0xD0: Â Ä Ê Ë Î Ï Ô Ö Û Ü ř č š ž đ ŀ
+    0xC2, 0xC4, 0xCA, 0xCB, 0xCE, 0xCF, 0xD4, 0xD6, 0xDB, 0xDC, 0x159, 0x10D, 0x161, 0x17E, 0x111, 0x140,
+    // 0xE0: Ã Å Æ Œ ŷ Ý Õ Ø Þ Ŋ Ŕ Ć Ś Ź Ŧ ð
+    0xC3, 0xC5, 0xC6, 0x152, 0x177, 0xDD, 0xD5, 0xD8, 0xDE, 0x14A, 0x154, 0x106, 0x15A, 0x179, 0x166, 0xF0,
+    // 0xF0: ã å æ œ ŵ ý õ ø þ ŋ ŕ ć ś ź ŧ (0xFF nieużywany)
+    0xE3, 0xE5, 0xE6, 0x153, 0x175, 0xFD, 0xF5, 0xF8, 0xFE, 0x14B, 0x155, 0x107, 0x15B, 0x17A, 0x167, ' ',
+};
+
+uint16_t rdsToUnicode(uint8_t c) {
+    if (c >= 0x20 && c <= 0x7E) return c;
+    if (c >= 0x80) return RDS_HI[c - 0x80];
     return ' ';
+}
+
+// Dopisuje znak w UTF-8 (kody < 0x800), pilnując miejsca na '\0'
+void putUtf8(char *out, uint8_t &len, uint8_t cap, uint16_t cp) {
+    if (cp < 0x80) {
+        if (len + 1 < cap) out[len++] = char(cp);
+    } else if (len + 2 < cap) {
+        out[len++] = char(0xC0 | (cp >> 6));
+        out[len++] = char(0x80 | (cp & 0x3F));
+    }
+}
+
+// Surowy tekst RDS -> UTF-8 bez spacji na brzegach i bez podwójnych spacji
+void rdsToUtf8(const uint8_t *raw, uint8_t n, char *out, uint8_t cap) {
+    uint8_t len = 0;
+    bool space = true;
+    for (uint8_t i = 0; i < n && raw[i] != 0x0D; ++i) {
+        uint16_t cp = rdsToUnicode(raw[i]);
+        if (cp == ' ') {
+            if (space) continue;
+            space = true;
+        } else {
+            space = false;
+        }
+        putUtf8(out, len, cap, cp);
+    }
+    while (len > 0 && out[len - 1] == ' ') --len;
+    out[len] = '\0';
+}
+
+// Wypisuje kody spoza ASCII – do rozpoznania, jak stacja koduje polskie litery
+void logNonAscii(const char *what, const uint8_t *raw, uint8_t n) {
+    bool any = false;
+    for (uint8_t i = 0; i < n && raw[i] != 0x0D; ++i) {
+        if (raw[i] >= 0x20 && raw[i] <= 0x7E) continue;
+        if (!any) Serial.printf("RDS %s, kody spoza ASCII:", what);
+        any = true;
+        Serial.printf(" [%u]=%02X", i, raw[i]);
+    }
+    if (any) Serial.println();
 }
 }  // namespace
 
@@ -157,9 +208,9 @@ void RDA5807::updateStatus() {
 }
 
 void RDA5807::resetRds() {
-    memset(_ps, ' ', 8);
-    _ps[8] = '\0';
+    memset(_psRaw, ' ', sizeof(_psRaw));
     memset(_psCand, 0, sizeof(_psCand));
+    _ps[0] = '\0';
     _psMask = 0;
     _rt[0] = '\0';
     memset(_rtBuf, ' ', sizeof(_rtBuf));
@@ -189,13 +240,18 @@ void RDA5807::pollRds() {
     if (groupType != 0) return;       // grupa 0A/0B: nazwa stacji (PS)
 
     uint8_t seg = blockB & 0x03;
-    char c[2] = {rdsChar(blockD >> 8), rdsChar(blockD & 0xFF)};
+    const uint8_t c[2] = {uint8_t(blockD >> 8), uint8_t(blockD & 0xFF)};
 
     // Akceptuj segment dopiero po dwukrotnym identycznym odbiorze
-    if (_psCand[seg * 2] == c[0] && _psCand[seg * 2 + 1] == c[1]) {
-        _ps[seg * 2]     = c[0];
-        _ps[seg * 2 + 1] = c[1];
+    if (_psCand[seg * 2] == c[0] && _psCand[seg * 2 + 1] == c[1] &&
+        (_psRaw[seg * 2] != c[0] || _psRaw[seg * 2 + 1] != c[1] || !(_psMask & (1u << seg)))) {
+        _psRaw[seg * 2]     = c[0];
+        _psRaw[seg * 2 + 1] = c[1];
         _psMask |= 1u << seg;
+        if (_psMask == 0x0F) {
+            rdsToUtf8(_psRaw, 8, _ps, sizeof(_ps));
+            logNonAscii("PS", _psRaw, 8);
+        }
     }
     _psCand[seg * 2]     = c[0];
     _psCand[seg * 2 + 1] = c[1];
@@ -246,20 +302,11 @@ void RDA5807::handleRadioText(uint16_t blockB, uint16_t blockC, uint16_t blockD)
 
 void RDA5807::publishRadioText(bool versionB) {
     const uint8_t maxLen = versionB ? 32 : 64;
-    uint8_t len = 0;
-    bool space = true;  // pomija spacje na początku i podwójne spacje
-    for (uint8_t i = 0; i < maxLen && _rtBuf[i] != 0x0D; ++i) {
-        char ch = rdsChar(_rtBuf[i]);
-        if (ch == ' ') {
-            if (space) continue;
-            space = true;
-        } else {
-            space = false;
-        }
-        _rt[len++] = ch;
-    }
-    while (len > 0 && _rt[len - 1] == ' ') --len;
-    _rt[len] = '\0';
+    char tmp[sizeof(_rt)];
+    rdsToUtf8(_rtBuf, maxLen, tmp, sizeof(tmp));
+    if (strcmp(tmp, _rt) == 0) return;
+    strcpy(_rt, tmp);
+    logNonAscii("RT", _rtBuf, maxLen);
 }
 
 void RDA5807::dumpRegs(Print &out) {

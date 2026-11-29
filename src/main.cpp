@@ -129,15 +129,14 @@ static void render() {
     st.stereo    = radio.stereo();
     st.forceMono = forceMono;
     st.seeking   = radio.seeking();
-    st.hasName   = radio.hasStationName();
+    st.hasName   = radio.hasStationName() && radio.stationName()[0];
     if (st.hasName) {
         // nazwa RDS bez spacji na końcu
-        memcpy(st.name, radio.stationName(), 8);
-        for (int i = 7; i >= 0 && st.name[i] == ' '; --i) st.name[i] = 0;
+        strlcpy(st.name, radio.stationName(), sizeof(st.name));
     }
     if (!st.seeking) strlcpy(st.text, radio.radioText(), sizeof(st.text));
 
-    static char lastText[65] = "";
+    static char lastText[129] = "";
     if (strcmp(lastText, st.text) != 0) {
         strlcpy(lastText, st.text, sizeof(lastText));
         if (st.text[0]) Serial.printf("RT: %s\n", st.text);

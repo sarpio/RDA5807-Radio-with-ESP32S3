@@ -33,7 +33,7 @@
 
 // Enkoder
 #define ENC_STEPS_PER_DETENT 4 // KY-040: 4 zbocza na jeden "klik"
-#define ENC_REVERSE 1          // 1 = odwróć kierunek
+#define ENC_REVERSE 0          // 1 = odwróć kierunek
 #define ENC_FAST_MS 35   // klik szybciej niż co tyle ms = szybkie strojenie
 #define ENC_FAST_MULT 20 // szybkie strojenie: x20 kroków 50 kHz = 1 MHz
 #define BTN_DEBOUNCE_MS 30

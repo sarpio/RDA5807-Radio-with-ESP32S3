@@ -35,6 +35,7 @@ public:
 
     void dumpRegs(Print &out);
     void pollRds();
+    // Teksty RDS w UTF-8 (z polskimi znakami), bez spacji na brzegach
     bool hasStationName() const { return _psMask == 0x0F; }
     const char *stationName() const { return _ps; }
     // RadioText (RDS grupa 2A/2B) – zwykle "Wykonawca - Tytuł"; pusty, gdy brak
@@ -56,11 +57,12 @@ private:
     bool     _seeking = false;
     uint16_t _r0a = 0, _r0b = 0;
 
-    char    _ps[9] = "        ";
-    char    _psCand[8];
+    char    _ps[17] = "";    // nazwa stacji (UTF-8)
+    uint8_t _psRaw[8];       // surowe bajty RDS
+    uint8_t _psCand[8];
     uint8_t _psMask = 0;
 
-    char     _rt[65] = "";    // gotowy tekst (po sprawdzeniu), bez spacji na brzegach
+    char     _rt[129] = "";   // gotowy tekst (UTF-8, do 64 znaków)
     uint8_t  _rtBuf[64];      // odbierany tekst (surowe bajty RDS)
     uint8_t  _rtCand[64];     // poprzedni odbiór segmentów – do potwierdzania
     uint16_t _rtMask = 0;     // potwierdzone segmenty 0..15
