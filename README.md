@@ -16,8 +16,8 @@ sterowane jednym enkoderem z przyciskiem.
  ┌──────────────────┐        │             │     ┌─────────────────────┐
  │   XIAO ESP32S3   │        │             │     │  RDA5807M (RRD-102) │
  │                  │        │             │     │                     │
- │       D4 (GPIO5) ├────────┴─────────────┼─────┤ SDA (1)             │
- │       D5 (GPIO6) ├──────────────────────┴─────┤ SCL (2)             │
+ │       D4 (GPIO5) ├────────●─────────────┼─────┤ SDA (1)             │
+ │       D5 (GPIO6) ├──────────────────────●─────┤ SCL (2)             │
  │                  │                            │             VCC (5) ├──┬─────┬── 3V3
  │                  │                            │                     │  │     │
  │                  │                            │                     │ ═╪═   ═╪═
@@ -57,6 +57,9 @@ sterowane jednym enkoderem z przyciskiem.
  │              GND ├── GND  moduły)             │                     │
  └──────────────────┘                            └─────────────────────┘
 ```
+
+● = połączenie przewodów; ┼ bez kropki = przewody się tylko krzyżują.
+═╪═ = kondensator; /\/\/\ lub prostokąt = rezystor.
 
 Elementy dodatkowe:
 
