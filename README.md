@@ -132,7 +132,7 @@ Piny i ustawienia zmienia się w `include/config.h`.
 ├──────────────────────────────────────┤ █ │
 │ Wykonawca - Tytuł utworu (przewij.) →│ █ │
 ├──────────────────────────────────────┤ ▒ │
-│ ▁▂▃▄▅▆▇              [Strojenie]     │ ▒ │
+│ ▁▂▃▄▅▆▇              [Tune]          │ ▒ │
 └──────────────────────────────────────┴───┘
 ```
 
@@ -140,7 +140,7 @@ Piny i ustawienia zmienia się w `include/config.h`.
   STEREO (zielone) / MONO (szare; pomarańczowe = wymuszone mono).
 - Środek: RadioText (tytuł utworu) – długi tekst przewija się w pętli.
   Gdy stacja nie nadaje RadioText, wyświetlana jest nazwa stacji.
-- Dół: siła sygnału i bieżący tryb enkodera (Strojenie / Volume / Szukaj).
+- Dół: siła sygnału i bieżący tryb enkodera (Tune / Volume / Search).
 - Prawa krawędź: pionowa skala głośności (16 kroków; czerwona ramka = wyciszenie).
 
 Teksty RDS są dekodowane z tablicy znaków EBU do UTF-8 i rysowane czcionką

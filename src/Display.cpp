@@ -165,7 +165,7 @@ void render(const UiState &s) {
   // --- środek: tytuł utworu / nazwa stacji / szukanie ---
   const int16_t midBase = 45;
   if (s.seeking) {
-    textCentered(CW / 2, midBase, "Szukanie...", &FreeSansBold12pt7b, C_ACTIVE);
+    textCentered(CW / 2, midBase, "Searching...", &FreeSansBold12pt7b, C_ACTIVE);
   } else if (hasText) {
     const int16_t tw = utf8Width(s.text, F_RDS_BIG);
     if (tw <= CW - 8) {
@@ -180,7 +180,7 @@ void render(const UiState &s) {
   } else if (s.hasName) {
     utf8Centered(CW / 2, midBase, s.name, F_RDS_BIG, C_TEXT);
   } else {
-    textCentered(CW / 2, midBase - 2, "brak RDS", &FreeSans9pt7b, C_DIM);
+    textCentered(CW / 2, midBase - 2, "no RDS", &FreeSans9pt7b, C_DIM);
   }
 
   // --- dół: siła sygnału (7 słupków), tryby ---
@@ -192,9 +192,9 @@ void render(const UiState &s) {
   }
 
   // Bieżący tryb enkodera
-  const char *modeName = s.mode == UiMode::Tune     ? "Strojenie"
+  const char *modeName = s.mode == UiMode::Tune     ? "Tune"
                          : s.mode == UiMode::Volume ? "Volume"
-                                                    : "Szukaj";
+                                                    : "Search";
   pill(168, 55, 90, 19, modeName, true, C_TEXT);
 
   // --- prawa krawędź: pionowa skala głośności (16 segmentów) ---

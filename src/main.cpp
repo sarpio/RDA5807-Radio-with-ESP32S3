@@ -242,7 +242,7 @@ void setup() {
     while (!radio.begin(Wire1, DEEMPHASIS_50US)) {
         Serial.println("Brak RDA5807M na I2C (0x11)");
         i2cDiag();
-        Display::message("Brak RDA5807M", "Sprawdz I2C (D4/D5)");
+        Display::message("No RDA5807M", "Check I2C (D4/D5)");
         delay(1000);
     }
 
