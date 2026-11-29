@@ -136,11 +136,11 @@ Piny i ustawienia zmienia się w `include/config.h`.
 └──────────────────────────────────────┴───┘
 ```
 
-- Góra: częstotliwość (żółta w trybie strojenia), nazwa stacji RDS,
-  STEREO (zielone) / MONO (szare; pomarańczowe = wymuszone mono).
+- Góra: częstotliwość (czerwona), nazwa stacji RDS,
+  STEREO (niebieski napis) / MONO (czerwony napis, także przy wymuszonym mono).
 - Środek: RadioText (tytuł utworu) – długi tekst przewija się w pętli.
   Gdy stacja nie nadaje RadioText, wyświetlana jest nazwa stacji.
-- Dół: siła sygnału i bieżący tryb enkodera (Tune / Volume / Search).
+- Dół: siła sygnału i bieżący tryb enkodera (Tune / Volume / Search – pomarańczowy napis).
 - Prawa krawędź: pionowa skala głośności (16 kroków; czerwona ramka = wyciszenie).
 
 Teksty RDS są dekodowane z tablicy znaków EBU do UTF-8 i rysowane czcionką

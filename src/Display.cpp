@@ -2,9 +2,11 @@
 
 #include <Adafruit_GFX.h>
 #include <Adafruit_ST7789.h>
+#include <Fonts/FreeSans12pt7b.h>
 #include <Fonts/FreeSans9pt7b.h>
 #include <Fonts/FreeSansBold12pt7b.h>
 #include <SPI.h>
+#include <driver/gpio.h>
 #include <U8g2_for_Adafruit_GFX.h>
 
 #include "config.h"
@@ -37,10 +39,14 @@ constexpr uint16_t C_ACTIVE = rgb(255, 210, 0);
 constexpr uint16_t C_GOOD = rgb(0, 200, 80);
 constexpr uint16_t C_WARN = rgb(255, 140, 0);
 constexpr uint16_t C_BAD = rgb(230, 40, 40);
+constexpr uint16_t C_FREQ = rgb(255, 40, 40); // częstotliwość
+constexpr uint16_t C_TUNE = rgb(0, 100, 255); // napis STEREO
 constexpr uint16_t C_OFF = rgb(40, 40, 40);
 
 Adafruit_ST7789 tft(&SPI, PIN_TFT_CS, PIN_TFT_DC, PIN_TFT_RST);
 GFXcanvas16 *canvas = nullptr;
+uint16_t *shown = nullptr; // kopia tego, co jest na ekranie – do wysyłania tylko zmian
+bool shownValid = false;
 U8G2_FOR_ADAFRUIT_GFX u8f; // teksty RDS w UTF-8 (czcionki z polskimi znakami)
 
 // Czcionki Helvetica "_te" – zawierają Latin Extended (ą ć ę ł ń ó ś ź ż)
@@ -99,19 +105,38 @@ void utf8Centered(int16_t cx, int16_t baseline, const char *txt,
   utf8At(cx - utf8Width(txt, font) / 2, baseline, txt, font, color);
 }
 
-// Zaokrąglony "przycisk" z tekstem; aktywny = wypełniony na żółto
-void pill(int16_t x, int16_t y, int16_t w, int16_t h, const char *txt,
-          bool active, uint16_t textColor) {
-  if (active) {
-    canvas->fillRoundRect(x, y, w, h, 5, C_ACTIVE);
-    textColor = C_BG;
-  } else {
-    canvas->drawRoundRect(x, y, w, h, 5, C_LINE);
+// Wysyła do ekranu tylko prostokąt obejmujący zmienione piksele.
+// Mniej transmisji SPI = mniej zakłóceń przenikających do radia.
+void push() {
+  uint16_t *buf = canvas->getBuffer();
+  int16_t x0 = 0, y0 = 0, x1 = W - 1, y1 = H - 1;
+  if (shownValid) {
+    x0 = W; y0 = H; x1 = -1; y1 = -1;
+    for (int16_t y = 0; y < H; ++y) {
+      const uint16_t *a = buf + y * W, *b = shown + y * W;
+      if (memcmp(a, b, W * sizeof(uint16_t)) == 0)
+        continue;
+      if (y < y0) y0 = y;
+      y1 = y;
+      int16_t l = 0, r = W - 1;
+      while (a[l] == b[l]) ++l;
+      while (a[r] == b[r]) --r;
+      if (l < x0) x0 = l;
+      if (r > x1) x1 = r;
+    }
+    if (y1 < 0)
+      return; // nic się nie zmieniło
   }
-  textCentered(x + w / 2, y + h - 6, txt, &FreeSans9pt7b, textColor);
+  const int16_t w = x1 - x0 + 1;
+  tft.startWrite();
+  tft.setAddrWindow(x0, y0, w, y1 - y0 + 1);
+  for (int16_t y = y0; y <= y1; ++y)
+    tft.writePixels(buf + y * W + x0, w);
+  tft.endWrite();
+  for (int16_t y = y0; y <= y1; ++y)
+    memcpy(shown + y * W + x0, buf + y * W + x0, w * sizeof(uint16_t));
+  shownValid = true;
 }
-
-void push() { tft.drawRGBBitmap(0, 0, canvas->getBuffer(), W, H); }
 
 void render(const UiState &s) {
   char buf[16];
@@ -125,8 +150,7 @@ void render(const UiState &s) {
   int16_t x = 4;
   canvas->setFont(&FreeSansBold12pt7b);
   const int16_t fw = textWidth(buf);
-  textAt(x, 20, buf, &FreeSansBold12pt7b,
-         s.mode == UiMode::Tune ? C_ACTIVE : C_TEXT);
+  textAt(x, 20, buf, &FreeSansBold12pt7b, C_FREQ);
   x += fw + 4;
   canvas->setFont(&FreeSans9pt7b);
   const int16_t mw = textWidth("MHz");
@@ -134,29 +158,18 @@ void render(const UiState &s) {
   x += mw + 10;
 
   // Nazwa stacji u góry tylko wtedy, gdy środek zajmuje tytuł
-  const int16_t bx = CW - 54, by = 4, bw = 50, bh = 16;
+  const int16_t bx = CW - 54; // lewa krawędź napisu STEREO/MONO
   if (s.hasName && hasText) {
     utf8At(x, 20, s.name, F_RDS_SMALL, C_TEXT);
     // Za długa nazwa jest obcinana przed znacznikiem STEREO/MONO
     canvas->fillRect(bx - 4, 0, CW - bx + 4, 25, C_BG);
   }
-  canvas->setFont(nullptr);
-  canvas->setTextSize(1);
-  if (s.forceMono) {
-    canvas->fillRoundRect(bx, by, bw, bh, 4, C_WARN);
-    canvas->setTextColor(C_BG);
-    canvas->setCursor(bx + (bw - 24) / 2, by + 4);
-    canvas->print("MONO");
-  } else if (s.stereo) {
-    canvas->fillRoundRect(bx, by, bw, bh, 4, C_GOOD);
-    canvas->setTextColor(C_BG);
-    canvas->setCursor(bx + (bw - 36) / 2, by + 4);
-    canvas->print("STEREO");
-  } else {
-    canvas->drawRoundRect(bx, by, bw, bh, 4, C_LINE);
-    canvas->setTextColor(C_DIM);
-    canvas->setCursor(bx + (bw - 24) / 2, by + 4);
-    canvas->print("MONO");
+  // STEREO (niebieski) / MONO (czerwony) – sam napis, bez tła
+  {
+    const char *st = (s.stereo && !s.forceMono) ? "STEREO" : "MONO";
+    const uint16_t col = (s.stereo && !s.forceMono) ? C_TUNE : C_BAD;
+    utf8At(CW - 4 - utf8Width(st, u8g2_font_helvB10_tr), 18, st,
+           u8g2_font_helvB10_tr, col);
   }
 
   canvas->drawFastHLine(0, 25, CW, C_LINE);
@@ -165,7 +178,7 @@ void render(const UiState &s) {
   // --- środek: tytuł utworu / nazwa stacji / szukanie ---
   const int16_t midBase = 45;
   if (s.seeking) {
-    textCentered(CW / 2, midBase, "Searching...", &FreeSansBold12pt7b, C_ACTIVE);
+    textCentered(CW / 2, midBase, "Searching...", &FreeSans12pt7b, C_ACTIVE);
   } else if (hasText) {
     const int16_t tw = utf8Width(s.text, F_RDS_BIG);
     if (tw <= CW - 8) {
@@ -195,7 +208,7 @@ void render(const UiState &s) {
   const char *modeName = s.mode == UiMode::Tune     ? "Tune"
                          : s.mode == UiMode::Volume ? "Volume"
                                                     : "Search";
-  pill(168, 55, 90, 19, modeName, true, C_TEXT);
+  textCentered(168 + 90 / 2, 68, modeName, &FreeSans9pt7b, C_WARN); // pomarańczowy, bez tła
 
   // --- prawa krawędź: pionowa skala głośności (16 segmentów) ---
   canvas->fillRect(CW, 0, W - CW, H, C_BG); // obcina przewijany tekst
@@ -233,8 +246,15 @@ bool begin() {
   tft.invertDisplay(TFT_INVERT);
   tft.fillScreen(C_BG);
 
+  // Słabsze wyjścia na liniach ekranu (~5 mA zamiast ~20 mA): łagodniejsze
+  // zbocza = mniej harmonicznych w paśmie FM (trzaski przy rysowaniu)
+  for (gpio_num_t p : {gpio_num_t(PIN_TFT_SCK), gpio_num_t(PIN_TFT_MOSI),
+                       gpio_num_t(PIN_TFT_CS), gpio_num_t(PIN_TFT_DC)})
+    gpio_set_drive_capability(p, GPIO_DRIVE_CAP_0);
+
   canvas = new GFXcanvas16(W, H);
-  if (!canvas || !canvas->getBuffer()) {
+  shown = (uint16_t *)malloc(W * H * sizeof(uint16_t));
+  if (!canvas || !canvas->getBuffer() || !shown) {
     Serial.println("Brak pamieci na bufor ekranu");
     return false;
   }
